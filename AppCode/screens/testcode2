@@ -1,0 +1,57 @@
+   <ScrollView
+                refreshControl={
+                    <RefreshControl refreshing={false} onRefresh={mainPageRefresh} />
+                }
+                style={{ 
+                    flex: 1,
+            marginBottom:
+      responsiveSizes(height, width, scale, fontScale, 60) + insets.bottom }}>
+                <Text style={{ marginHorizontal: responsiveSizes(height, width, scale, fontScale, 20), marginTop: responsiveSizes(height, width, scale, fontScale, 20), color: "#656565", fontSize: resposiveFontSize(height, width, scale, fontScale, 14), fontFamily: FONTS.interRegular }}>Asset</Text>
+                <View style={{ display: "flex", flexDirection: "row", justifyContent: "space-between", padding: responsiveSizes(height, width, scale, fontScale, 15), alignItems: "center" }}>
+                    <TestChart
+                        green={Number(DashBoard?.Moving || 0)}
+                        yellow={Number(DashBoard?.Parked || 0)}
+                        red={Number(DashBoard?.InAlarm || 0)}
+                        blue={Number(DashBoard?.Idle || 0)}
+                        grey={Number(DashBoard?.Offline || 0)}
+                        total={Number(DashBoard?.FleetCount || 0)}
+                        onClickTotal={() => navigation.navigate("Assets")}
+                    />
+                    <View>
+                        <View style={{ margin: responsiveSizes(height, width, scale, fontScale, 5), alignItems: "center", justifyContent: "center", borderWidth: responsiveSizes(height, width, scale, fontScale, 0.5), height: responsiveSizes(height, width, scale, fontScale, 37), width: responsiveSizes(height, width, scale, fontScale, 72), borderRadius: responsiveSizes(height, width, scale, fontScale, 10), borderBottomLeftRadius: responsiveSizes(height, width, scale, fontScale, 0), backgroundColor: "#A1FC8A" }}>
+                            <Text style={{ color: "#057602", fontSize: resposiveFontSize(height, width, scale, fontScale, 12), fontFamily: FONTS.interRegular }}>Moving</Text>
+                        </View>
+                        <View style={{ margin: responsiveSizes(height, width, scale, fontScale, 5), alignItems: "center", justifyContent: "center", borderWidth: responsiveSizes(height, width, scale, fontScale, 0.5), height: responsiveSizes(height, width, scale, fontScale, 37), width: responsiveSizes(height, width, scale, fontScale, 72), borderRadius: responsiveSizes(height, width, scale, fontScale, 10), borderBottomLeftRadius: responsiveSizes(height, width, scale, fontScale, 0), backgroundColor: "#9DD0FF" }}>
+                            <Text style={{ color: "#0027B1", fontSize: resposiveFontSize(height, width, scale, fontScale, 12), fontFamily: FONTS.interRegular }}>Idle</Text>
+                        </View>
+                        <View style={{ margin: responsiveSizes(height, width, scale, fontScale, 5), alignItems: "center", justifyContent: "center", borderWidth: responsiveSizes(height, width, scale, fontScale, 0.5), height: responsiveSizes(height, width, scale, fontScale, 37), width: responsiveSizes(height, width, scale, fontScale, 72), borderRadius: responsiveSizes(height, width, scale, fontScale, 10), borderBottomLeftRadius: responsiveSizes(height, width, scale, fontScale, 0), backgroundColor: "#FFE974" }}>
+                            <Text style={{ color: "#8E6F00", fontSize: resposiveFontSize(height, width, scale, fontScale, 12), fontFamily: FONTS.interRegular }}>Parked</Text>
+                        </View>
+                        <View style={{ margin: responsiveSizes(height, width, scale, fontScale, 5), alignItems: "center", justifyContent: "center", borderWidth: responsiveSizes(height, width, scale, fontScale, 0.5), height: responsiveSizes(height, width, scale, fontScale, 37), width: responsiveSizes(height, width, scale, fontScale, 72), borderRadius: responsiveSizes(height, width, scale, fontScale, 10), borderBottomLeftRadius: responsiveSizes(height, width, scale, fontScale, 0), backgroundColor: "#E1E1E1" }}>
+                            <Text style={{ color: "#383838", fontSize: resposiveFontSize(height, width, scale, fontScale, 12), fontFamily: FONTS.interRegular }}>Offline</Text>
+                        </View>
+                        <View style={{ margin: responsiveSizes(height, width, scale, fontScale, 5), alignItems: "center", justifyContent: "center", borderWidth: responsiveSizes(height, width, scale, fontScale, 0.5), height: responsiveSizes(height, width, scale, fontScale, 37), width: responsiveSizes(height, width, scale, fontScale, 72), borderRadius: responsiveSizes(height, width, scale, fontScale, 10), borderBottomLeftRadius: responsiveSizes(height, width, scale, fontScale, 0), backgroundColor: "#FF9F9F" }}>
+                            <Text style={{ color: "#9B0000", fontSize: resposiveFontSize(height, width, scale, fontScale, 12), fontFamily: FONTS.interRegular }}>InAlarm</Text>
+                        </View>
+                    </View>
+                </View>
+             
+                    { loading ? (
+                        <ActivityIndicator size="small"/>
+                                   
+                    ): (
+                        <TouchableOpacity style={{ height: responsiveSizes(height, width, scale, fontScale, 30), marginBottom: responsiveSizes(height, width, scale, fontScale, 0), width: responsiveSizes(height, width, scale, fontScale, 120), padding: responsiveSizes(height, width, scale, fontScale, 0), marginTop: responsiveSizes(height, width, scale, fontScale, 15, ), alignSelf:'center' }}onPress={handleSynchdata}>
+
+                        <View style={{alignSelf:'center', display:'flex', flexDirection:'row'}}>
+                        <ICONS.Ionicons name='refresh' size={20}/><Text style={{fontSize: 16, marginLeft:3}} >Sync Latest Data</Text>
+                        </View>
+                       
+                    </TouchableOpacity>
+                    )
+
+                    }
+                </View>
+               
+              
+               
+            </ScrollView>

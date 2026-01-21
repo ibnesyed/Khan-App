@@ -1,4 +1,4 @@
-package com.teletixapp
+package com.tlteletix.pro
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate

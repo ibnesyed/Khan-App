@@ -1,4 +1,4 @@
-package com.teletixapp
+package com.tlteletix.pro
 
 import android.app.Application
 import com.facebook.react.PackageList
