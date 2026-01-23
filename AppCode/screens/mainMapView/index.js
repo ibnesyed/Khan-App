@@ -18,6 +18,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // let num = 1
 const MainMapView = ({ route, navigation }) => {
        const insets = useSafeAreaInsets();
+       const lastValidOriginRef = useRef(null);
+    const vehicleChangedRef = useRef(false);
     const { fontScale, height, scale, width } = useWindowDimensions();
     const styles = StyleSheet.create({
         linearGradient: {
@@ -82,6 +84,7 @@ const MainMapView = ({ route, navigation }) => {
     const dispatch = useDispatch();
     const DeviceID = route?.params?.DeviceID || null;
     const DeviceIDRef = useRef();
+    const mapRef = useRef(null);
     DeviceIDRef.current = DeviceID;
     const [dateModalVisible, setDateModalVisible] = useState(false)
     const [selectedDeviceID, setSelectedDeviceID] = useState(null);
@@ -152,22 +155,35 @@ const bottomNavHeight = navBarHeight + bottomOffset;
     );
   };
 
-    const deviceOrigin = useMemo(() => {
-        if (!vehicle_data?.Point) return null;
+ const deviceOrigin = useMemo(() => {
+  if (!vehicle_data?.Point) {
+    return lastValidOriginRef.current;
+  }
 
-        const [lat, lng] = vehicle_data.Point.split(",");
-        const latitude = Number(lat);
-        const longitude = Number(lng);
+  const [lat, lng] = vehicle_data.Point.split(",");
+  const latitude = Number(lat);
+  const longitude = Number(lng);
 
-        if (isNaN(latitude) || isNaN(longitude)) return null;
+  if (isNaN(latitude) || isNaN(longitude)) {
+    return lastValidOriginRef.current;
+  }
 
-        return {
-            latitude,
-            longitude,
-            latitudeDelta: 0.009,
-            longitudeDelta: 0.009,
-        };
-    }, [vehicle_data?.Point]);
+  const origin = {
+    latitude,
+    longitude,
+    deviceId: vehicle_data.deviceId,
+    latitudeDelta: 0.009,
+    longitudeDelta: 0.009,
+  };
+
+  lastValidOriginRef.current = origin;
+  return origin;
+
+}, [vehicle_data?.Point, vehicle_data?.deviceId]);
+
+
+
+
 
 
 
@@ -208,6 +224,8 @@ const bottomNavHeight = navBarHeight + bottomOffset;
 
 
 
+
+
     useEffect(() => {
         console.log("vehicle_data", vehicle_data);
         console.log("rightMenuVal", rightMenuVal, "leftMenuVal", leftMenuVal);
@@ -221,6 +239,14 @@ const bottomNavHeight = navBarHeight + bottomOffset;
             fetchVehicleData(selectedDeviceID, true);
         }
     }, [selectedDeviceID]);
+
+
+    useEffect(() => {
+    if (!selectedDeviceID) return;
+
+    // Mark that vehicle has changed
+    vehicleChangedRef.current = true;
+}, [selectedDeviceID]);
 
 
 
@@ -688,7 +714,7 @@ const getLastUpdatedText = (recDateTime) => {
                     </View>
                 </TouchableWithoutFeedback>
             </Modal> 
-            {(vehicle_loader || isLoading || deviceDetailsLoader || services.isLoading || fuelDeatilLoader) && <Loader />}
+      
             {!trackScreen?.visible && !!DeviceID && <View style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 500 }}>
                 <View style={{ height: responsiveSizes(height, width, scale, fontScale, 100), backgroundColor: "#ffffffff" }}>
                     <View
@@ -839,8 +865,11 @@ const getLastUpdatedText = (recDateTime) => {
                     />
                 </View>)
             }
-            {deviceOrigin && (<MainMapViewComp
+            {deviceOrigin ? (
+                <MainMapViewComp
+               
                 onShare={shareLocation}
+                vehicleChangedRef={vehicleChangedRef}
                 styles={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}
                 deviceOrigin={deviceOrigin}
                 deviceDirAngle={Number(vehicle_data?.DirAngle || 0)}
@@ -854,7 +883,10 @@ const getLastUpdatedText = (recDateTime) => {
                 setDistance={setDistance}
                 setTime={setTime}
                 shareMessage={`https://web.teletix.pk:1950/?token=${token}&deviceId=${selectedDeviceID || DeviceID}`}
-            />)}
+            />) :(
+                <></>
+            )
+            }
             {!trackScreen?.visible && !!DeviceID && <View style={{ position: "absolute", bottom:  bottomNavHeight, left: 0, right: 0, backgroundColor: "#3b3b3bff", paddingBottom: responsiveSizes(height, width, scale, fontScale, 20), borderTopLeftRadius: responsiveSizes(height, width, scale, fontScale, 20), borderTopRightRadius: responsiveSizes(height, width, scale, fontScale, 20), }}>
 
                  <View style={{ justifyContent: "space-between", alignItems: "center", flexDirection: "row" }}>
@@ -1232,6 +1264,8 @@ const getLastUpdatedText = (recDateTime) => {
                     </>
                     :
                     <BottomNavBar activeName="radio" />}
+
+                          {(vehicle_loader || isLoading || deviceDetailsLoader || services.isLoading || fuelDeatilLoader) && <Loader />}
         </SafeAreaView>
     );
 };

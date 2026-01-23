@@ -82,16 +82,16 @@ const Dashboard = ({ navigation }) => {
   position: 'absolute',
   top: 30,
   alignSelf: 'center',
-  backgroundColor: '#2b2b2b',
+  backgroundColor: '#ffe7e7ff',
   paddingHorizontal: 16,
   paddingVertical: 4,
-  borderRadius: 20,
+  borderRadius: 5,
   zIndex: 999,
-  elevation: 6,
+
 },
 
 offlineText: {
-  color: '#ffffff',
+  color: '#7a7a7aff',
   fontSize: 12,
   fontWeight: '500',
 },
@@ -381,17 +381,15 @@ useEffect(() => {
 // // );
 
 
-
 const handleSynchdata = async () => {
   try {
+    // Fetch APIs (each API internally handles offline lock)
+    const d0 = await dispatch(getLiveData());
     const d1 = await dispatch(getDashboardData());
     const d2 = await dispatch(getDashboarddetaildata());
     const d3 = await dispatch(getDashboardAlertsData());
 
-    if (!d1 || !d2 || !d3) {
-      throw new Error("NETWORK_FAILED");
-    }
-
+    // ✅ Update local states with fetched or cached data
     if (d2) {
       setSynchtripdata(d2.TripsSummary);
       setSynchdriveractivity(d2.DriverActivityDetail);
@@ -399,25 +397,32 @@ const handleSynchdata = async () => {
 
     if (d3) setDashboardAlerts(d3);
 
+    // ❌ DO NOT call setServerOnline() here!
+    // Banner lock should persist if Network Error happened previously
+
   } catch (error) {
-    // 🔒 LOCK OFFLINE MODE FOREVER
-    dispatch(setServerOffline());
-    await AsyncStorage.setItem("SERVER_OFFLINE", "1");
+    console.log("handleSynchdata error:", error.message);
+    // ❌ Unexpected errors only, offline lock already handled by APIs
   }
 };
 
 
 
-useEffect(() => {
-  const restoreOfflineState = async () => {
-    const offline = await AsyncStorage.getItem("SERVER_OFFLINE");
-    if (offline === "1") {
-      dispatch(setServerOffline());
-    }
-  };
 
-  restoreOfflineState();
-}, []);
+
+
+
+
+// useEffect(() => {
+//   const restoreOfflineState = async () => {
+//     const offline = await AsyncStorage.getItem("SERVER_OFFLINE");
+//     if (offline === "1") {
+//       dispatch(setServerOffline());
+//     }
+//   };
+
+//   restoreOfflineState();
+// }, []);
 
 
 

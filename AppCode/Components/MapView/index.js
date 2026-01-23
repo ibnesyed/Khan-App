@@ -42,9 +42,12 @@ const MainMapViewComp = ({
   setDistance,
   setTime,
   shareMessage,
-  onShare
+  onShare,
+  vehicleChangedRef 
 }) => {
   const { fontScale, height, scale, width } = useWindowDimensions();
+  const currentDeviceRef = useRef(null);
+  const rotationIntervalRef = useRef(null);
 
   let typeOfMap = ["standard", "terrain", "satellite"];
   const [mapTypeNumber, setMapTypeNumber] = useState(0);
@@ -132,82 +135,89 @@ const normalizeAngle = (from, to) => {
   /* MAIN TRACKING EFFECT                */
   /* ---------------------------------- */
 
-  useEffect(() => {
-    if (!deviceOrigin) return;
 
-    const { latitude, longitude } = deviceOrigin;
-    const now = Date.now();
+useEffect(() => {
+  if (!deviceOrigin) return;
 
-    /* ---------- FIRST FIX ---------- */
-    if (!lastCoordinateRef.current) {
-      animatedCoordinate.setValue({
-        latitude,
-        longitude,
-        latitudeDelta: 0.009,
-        longitudeDelta: 0.009
-      });
+  const { latitude, longitude, deviceId } = deviceOrigin;
+  const now = Date.now();
 
-      lastCoordinateRef.current = { latitude, longitude };
-      lastRotationRef.current = deviceDirAngle;
-      lastUpdateTimeRef.current = now;
-      return;
-    }
+  // ---------- VEHICLE CHANGE DETECTION ----------
+  const isVehicleChanged = currentDeviceRef.current !== deviceId || vehicleChangedRef.current;
 
-    /* ---------- LEARN UPDATE INTERVAL ---------- */
-    const timeSinceLastUpdate = now - lastUpdateTimeRef.current;
-    expectedIntervalRef.current = timeSinceLastUpdate;
-    lastUpdateTimeRef.current = now;
-
-    /* ---------- ROTATION (unchanged) ---------- */
-    if (lastCoordinateRef.current) {
-  const movementHeading = getHeadingFromCoords(
-    lastCoordinateRef.current,
-    { latitude, longitude }
-  );
-
-  const steps = 500; // number of steps for smooth rotation
-  let stepIndex = 0;
-
-  const rotationInterval = setInterval(() => {
-    if (stepIndex >= steps) {
-      clearInterval(rotationInterval);
-      return;
-    }
-
-    const current = lastRotationRef.current;
-    // shortest path normalization
-    const delta = ((movementHeading - current + 540) % 360) - 180;
-    const step = delta / (steps - stepIndex);
-    const newAngle = current + step;
-
-    animatedRotation.setValue(newAngle);
-    lastRotationRef.current = newAngle;
-
-    stepIndex++;
-  }, animationDuration / steps);
-}
-
-
-
-    /* ---------- ADAPTIVE MOVEMENT ---------- */
-    const animationDuration = Math.min(
-      Math.max(timeSinceLastUpdate, MIN_ANIM_DURATION),
-      MAX_ANIM_DURATION
-    );
-    lastMoveDurationRef.current = animationDuration;
-
-    animatedCoordinate.timing({
+  if (isVehicleChanged) {
+    // Snap marker instantly
+    animatedCoordinate.stopAnimation();
+    animatedCoordinate.setValue({
       latitude,
       longitude,
-      duration: animationDuration,
-      easing: Easing.linear,
-      useNativeDriver: false
-    }).start(() => {
-      checkAndRecenter({ latitude, longitude });
+      latitudeDelta: 0.009,
+      longitudeDelta: 0.009,
     });
 
+    // Snap rotation
+    animatedRotation.setValue(deviceDirAngle || 0);
+
+    // Snap map instantly
+    if (mapRef.current) {
+      mapRef.current.animateToRegion(
+        { latitude, longitude, latitudeDelta: 0.009, longitudeDelta: 0.009 },
+        0 // instant jump
+      );
+    }
+
+    // Reset refs
     lastCoordinateRef.current = { latitude, longitude };
-  }, [deviceOrigin?.latitude, deviceOrigin?.longitude]);
+    lastRotationRef.current = deviceDirAngle || 0;
+    lastUpdateTimeRef.current = now;
+    expectedIntervalRef.current = 10000;
+    currentDeviceRef.current = deviceId;
+    vehicleChangedRef.current = false; // reset vehicle change flag
+
+    return; // skip live animation
+  }
+
+  // ----------------------
+  // LIVE UPDATE for SAME VEHICLE
+  // ----------------------
+  const timeSinceLastUpdate = now - (lastUpdateTimeRef.current || now);
+  expectedIntervalRef.current = timeSinceLastUpdate;
+  lastUpdateTimeRef.current = now;
+
+  const movementHeading = getHeadingFromCoords(lastCoordinateRef.current, { latitude, longitude });
+  lastCoordinateRef.current = { latitude, longitude };
+
+  // Animate marker smoothly
+  animatedCoordinate.timing({
+    latitude,
+    longitude,
+    duration: Math.min(Math.max(timeSinceLastUpdate, MIN_ANIM_DURATION), MAX_ANIM_DURATION),
+    easing: Easing.linear,
+    useNativeDriver: false,
+  }).start(() => {
+    // Recenter map if marker near edges
+    checkAndRecenter({ latitude, longitude });
+  });
+
+  // Animate rotation smoothly
+  const currentRotation = lastRotationRef.current;
+  const delta = ((movementHeading - currentRotation + 540) % 360) - 180; // shortest path
+  const targetRotation = currentRotation + delta;
+
+  Animated.timing(animatedRotation, {
+    toValue: targetRotation,
+    duration: Math.min(Math.max(timeSinceLastUpdate, MIN_ANIM_DURATION), MAX_ANIM_DURATION),
+    easing: Easing.linear,
+    useNativeDriver: false,
+  }).start();
+
+  lastRotationRef.current = targetRotation;
+
+}, [deviceOrigin?.latitude, deviceOrigin?.longitude, deviceOrigin?.deviceId]);
+
+
+
+  
 
   /* ---------------------------------- */
   /* STALE DATA STOP (NO FREEZE RULE)    */
@@ -318,6 +328,7 @@ const normalizeAngle = (from, to) => {
       >
         {deviceOrigin && (
           <Marker.Animated
+           key={deviceOrigin?.deviceId} 
             coordinate={animatedCoordinate}
             anchor={{ x: 0.5, y: 0.5 }}
             flat

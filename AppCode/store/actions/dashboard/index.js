@@ -22,30 +22,28 @@ export const getDashboardData = () => async (dispatch) => {
 
   try {
     const token = store.getState().auth.token;
-    const res = await httpRequest.get(
-      `mobile/FleetDashboard2?regCode=${token}&fc=274&f=Y`
-    );
+    const res = await httpRequest.get(`mobile/FleetDashboard2?regCode=${token}&fc=274&f=Y`);
 
-    // Save cache
     await AsyncStorage.setItem(cacheKey, JSON.stringify(res.data));
 
-    // Dispatch data
     dispatch({
       type: GET_DASHBOARD_DATA.success,
       DrivingBehaviour: res.data.DrivingBehaviour,
       DashBoard: res.data.DashBoard[0],
     });
 
-    // ✅ Only set server online if this API call succeeded AND will be checked in handleSynchdata
+    // ✅ Server online (only if live API succeeds)
+    dispatch({ type: 'SET_SERVER_ONLINE' });
+
     return res.data;
+
   } catch (error) {
     const isNetworkError = error.message.includes("Network");
 
     if (isNetworkError) {
-      // Server offline → keep banner visible
-      dispatch(setServerOffline());
+      // ❌ Network error → lock banner
+      dispatch({ type: 'SET_SERVER_OFFLINE' });
 
-      // Load cached data if available
       const cachedStr = await AsyncStorage.getItem(cacheKey);
       if (cachedStr) {
         const cachedData = JSON.parse(cachedStr);
@@ -60,10 +58,9 @@ export const getDashboardData = () => async (dispatch) => {
     }
 
     dispatch({ type: GET_DASHBOARD_DATA.failed });
-    dispatch(setToast("error", error.message)); // only for non-network errors
+    dispatch(setToast("error", error.message));
   }
 };
-
 
 
 export const getDashboarddetaildata = () => async (dispatch) => {
@@ -90,13 +87,17 @@ export const getDashboarddetaildata = () => async (dispatch) => {
       DriverActivityDetail: payload.DriverActivityDetail,
     });
 
+    // ✅ Server is online
+    dispatch(setServerOnline());
+
     return payload;
   } catch (error) {
-    const isNetworkError = error.message.includes("Network");
+    const isNetworkError = error.message?.includes("Network");
 
     if (isNetworkError) {
       dispatch(setServerOffline());
 
+      // Load cached data if available
       const cachedStr = await AsyncStorage.getItem(cacheKey);
       if (cachedStr) {
         const cachedData = JSON.parse(cachedStr);
@@ -126,21 +127,19 @@ export const getDashboardAlertsData = () => async (dispatch) => {
     const res = await httpRequest.get(`dashboard/alerts2?regCode=${token}`);
 
     const alerts = Array.isArray(res.data.table) ? res.data.table : [];
-
-    // Save cache
     await AsyncStorage.setItem(cacheKey, JSON.stringify(alerts));
 
-    dispatch({
-      type: GET_DASHBOARD_ALERTS_DATA.success,
-      DashboardAlerts: alerts,
-    });
+    dispatch({ type: GET_DASHBOARD_ALERTS_DATA.success, DashboardAlerts: alerts });
+
+    dispatch({ type: 'SET_SERVER_ONLINE' });
 
     return alerts;
+
   } catch (error) {
     const isNetworkError = error.message.includes("Network");
 
     if (isNetworkError) {
-      dispatch(setServerOffline());
+      dispatch({ type: 'SET_SERVER_OFFLINE' });
 
       const cachedStr = await AsyncStorage.getItem(cacheKey);
       const cachedAlerts = cachedStr ? JSON.parse(cachedStr) : [];
@@ -157,6 +156,7 @@ export const getDashboardAlertsData = () => async (dispatch) => {
     dispatch(setToast("error", error.message));
   }
 };
+
 
 
 

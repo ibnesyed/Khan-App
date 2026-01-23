@@ -16,8 +16,9 @@ const initialState = {
   isLoading: false,
   error: '',
 
-  // 🔒 SERVER STATUS (SOURCE OF TRUTH)
-  isServerOffline: false,
+  // 🔒 SERVER STATUS
+  isServerOffline: false,       // dynamic server state
+  isOfflineLocked: false,       // permanent banner lock after Network Error
 
   // DASHBOARD SUMMARY
   DashBoard: {},
@@ -45,18 +46,26 @@ export function dashboardData(state = initialState, action) {
   switch (action.type) {
 
     /* ===================== SERVER STATUS ===================== */
-    /* ❗ ONLY controlled by explicit actions */
 
-    case 'SET_SERVER_OFFLINE':
+   case 'SET_SERVER_OFFLINE':
+  return {
+    ...state,
+    isServerOffline: true,
+    isOfflineLocked: true, // lock banner permanently until app reload
+  };
+
+case 'SET_SERVER_ONLINE':
+  // Only remove banner if not permanently locked
+  if (state.isOfflineLocked) return state;
+  return {
+    ...state,
+    isServerOffline: false,
+  };
+
+    case 'RESET_OFFLINE_LOCK':
       return {
         ...state,
-        isServerOffline: true,
-      };
-
-    case 'SET_SERVER_ONLINE':
-      return {
-        ...state,
-        isServerOffline: false,
+        isOfflineLocked: false,
       };
 
     /* ===================== LOADING STATES ===================== */
@@ -67,10 +76,7 @@ export function dashboardData(state = initialState, action) {
     case GET_OutOfZone.start:
     case GET_Today_Trip.start:
     case GET_OverDue.start:
-      return {
-        ...state,
-        isLoading: true,
-      };
+      return { ...state, isLoading: true };
 
     /* ===================== DASHBOARD SUMMARY ===================== */
 
@@ -82,7 +88,6 @@ export function dashboardData(state = initialState, action) {
               return acc;
             }, {})
           : {};
-
       return {
         ...state,
         isLoading: false,
@@ -102,7 +107,6 @@ export function dashboardData(state = initialState, action) {
               return acc;
             }, {})
           : {};
-
       return {
         ...state,
         isLoading: false,
@@ -122,7 +126,6 @@ export function dashboardData(state = initialState, action) {
               return acc;
             }, {})
           : {};
-
       return {
         ...state,
         isLoading: false,
@@ -134,46 +137,28 @@ export function dashboardData(state = initialState, action) {
     /* ===================== OTHER DATA ===================== */
 
     case GET_OutOfZone.success:
-      return {
-        ...state,
-        isLoading: false,
-        OutOfZoneList: action.OutOfZoneList,
-      };
+      return { ...state, isLoading: false, OutOfZoneList: action.OutOfZoneList };
 
     case GET_Today_Trip.success:
-      return {
-        ...state,
-        isLoading: false,
-        TodayTrips: action.TodayTrips,
-      };
+      return { ...state, isLoading: false, TodayTrips: action.TodayTrips };
 
     case GET_OverDue.success:
-      return {
-        ...state,
-        isLoading: false,
-        OverDueList: action.OverDueList,
-      };
+      return { ...state, isLoading: false, OverDueList: action.OverDueList };
 
     /* ===================== FAILED STATES ===================== */
-    /* ❗ NO server logic here */
-
+    // No changes — offline lock already set in API if needed
     case GET_DASHBOARD_DATA.failed:
     case GET_DASHBOARD_Detail_DATA.failed:
     case GET_DASHBOARD_ALERTS_DATA.failed:
     case GET_OutOfZone.failed:
     case GET_Today_Trip.failed:
     case GET_OverDue.failed:
-      return {
-        ...state,
-        isLoading: false,
-      };
+      return { ...state, isLoading: false };
 
     /* ===================== LOGOUT ===================== */
 
     case SING_OUT.success:
-      return {
-        ...initialState,
-      };
+      return { ...initialState };
 
     default:
       return state;

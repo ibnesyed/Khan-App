@@ -1,255 +1,356 @@
-import React, { useEffect, useState } from "react";
-import { Text, SafeAreaView, View, StyleSheet, Image, ScrollView, Dimensions, TouchableOpacity, RefreshControl, Modal, TextInput, ActivityIndicator } from "react-native";
-import { useDispatch, useSelector } from 'react-redux'
-import { Loader, TestChart } from "../../Components";
-import { FONTS, COLORS, IMAGES, ICONS, ICON_IMAGES,SVG_ICONS, resposiveFontSize, responsiveSizes } from "../../utils";
-import LinearGradient from 'react-native-linear-gradient';
-import BottomNavBar from "../../navigations/bottomNavBar";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-
+import React, { useState, useEffect, useRef } from "react";
 import {
-    LineChart,
-} from "react-native-chart-kit";
-import { getAlarmData, getDashboardData, getDashboarddetaildata, getLiveData, getMessages, setFuelPrice } from "../../store/actions";
-import { useWindowDimensions } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
-// setFuelPrice
-const Dashboard = ({ navigation }) => {
-    const { fontScale, height, scale, width } = useWindowDimensions();
-    const fuelPrice = useSelector(({ auth }) => auth.fuelPrice)
-    const [enteredFuelPrice, setEnteredFuelPrice] = useState(0);
-   
-    const dispatch = useDispatch();
-    const messagesCount = useSelector(({ messages }) => messages.messagesCount)
-    const { DashBoard, DrivingBehaviourObj, DriverActivityDetailObj, TripsSummary, isLoading } = useSelector(({ dashboard }) => dashboard)
-    const [loading, setLoading] = useState(false);
+  Text,
+  View,
+  TouchableOpacity,
+  Platform,
+  useWindowDimensions,
+  Animated,
+  Easing
+} from "react-native";
+import {
+  FONTS,
+  SVG_ICONS,
+  resposiveFontSize,
+  responsiveSizes,
+  IMAGES
+} from "../../utils";
+import MapView, {
+  Marker,
+  PROVIDER_GOOGLE,
+  PROVIDER_DEFAULT,
+  AnimatedRegion
+} from "react-native-maps";
+import { markerIconForMap } from "../../helpers";
+import MapViewDirections from "react-native-maps-directions";
 
-    const [synctripdata,  setSynchtripdata] = useState(null);
-    const [synchdriveractivty, setSynchdriveractivity] =useState(null);
+const GRACE_MULTIPLIER = 1.3;     // stop only after interval * 1.3
+const MIN_ANIM_DURATION = 3000;  // never too fast
+const MAX_ANIM_DURATION = 30000; // safety cap
+
+const MainMapViewComp = ({
+  deviceOrigin,
+  deviceDirAngle,
+  deviceType,
+  deviceStatus,
+  navigation,
+  styles,
+  mapControllsFlags,
+  secondMetter,
+  trackScreen,
+  setTrackScreen,
+  setDistance,
+  setTime,
+  shareMessage,
+  onShare
+}) => {
+  const { fontScale, height, scale, width } = useWindowDimensions();
+  const currentDeviceRef = useRef(null);
+
+  let typeOfMap = ["standard", "terrain", "satellite"];
+  const [mapTypeNumber, setMapTypeNumber] = useState(0);
+  const [showTrafic, setShowTrafic] = useState(false);
+  const [currentLocation, setCurrentLocation] = useState(null);
+const lastMoveDurationRef = useRef(10000);
+  const mapRef = useRef(null);
+const moveProgress = useRef(new Animated.Value(0)).current;
+const targetRotationRef = useRef(deviceDirAngle || 0);
+
+  /* ---------------------------------- */
+  /* ANIMATION STATE                     */
+  /* ---------------------------------- */
+const getHeadingFromCoords = (from, to) => {
+  const dx = to.longitude - from.longitude;
+  const dy = to.latitude - from.latitude;
+  const angle = (Math.atan2(dx, dy) * 180) / Math.PI;
+  return (angle + 360) % 360; // normalize to 0-360
+};
 
 
+  useEffect(() => {
+  targetRotationRef.current = deviceDirAngle || 0;
+}, [deviceDirAngle]);
 
-    useEffect(() => {
-        const loadsynchdata = async () => {
-            try {
-                const tripsummerydata = await AsyncStorage.getItem('TripsSummary');
-                const driveractivityData = await AsyncStorage.getItem('DriverActivityDetailObj');
-    
-                if (tripsummerydata) {
-                    const parsedTripsSummary = JSON.parse(tripsummerydata);
-                     console.log("Async Retrieved for TripsSummary:", parsedTripsSummary);
-                    setSynchtripdata(parsedTripsSummary);
-                }
-    
-                if (driveractivityData) {
-                    const parsedDriverActivity = JSON.parse(driveractivityData);
-                    console.log("Async Retrieved for Driver Activity:", parsedDriverActivity);
-                    setSynchdriveractivity(parsedDriverActivity);
-                }
-            } catch (error) {
-                console.error('Error loading sync data:', error);
-            }
-        };
-    
-        loadsynchdata();
-    }, []);
 
-    
+const normalizeAngle = (from, to) => {
+  let delta = to - from;
+  if (delta > 180) delta -= 360;
+  if (delta < -180) delta += 360;
+  return from + delta;
+};
 
-    const mainPageRefresh = () => {
-        dispatch(getDashboardData())
-    
-        dispatch(getLiveData())
-        dispatch(getMessages())
-        dispatch(getAlarmData())
+  const animatedCoordinate = useRef(
+    new AnimatedRegion({
+      latitude: deviceOrigin?.latitude || 0,
+      longitude: deviceOrigin?.longitude || 0,
+      latitudeDelta: 0.009,
+      longitudeDelta: 0.009
+    })
+  ).current;
+
+  const animatedRotation = useRef(
+    new Animated.Value(deviceDirAngle || 0)
+  ).current;
+
+  const lastCoordinateRef = useRef(null);
+  const lastRotationRef = useRef(deviceDirAngle || 0);
+  const lastUpdateTimeRef = useRef(null);
+  const expectedIntervalRef = useRef(10000); // auto-learned
+
+  /* ---------------------------------- */
+  /* RECENTER LOGIC (unchanged)          */
+  /* ---------------------------------- */
+
+  const EDGE_PADDING = 80;
+
+  const checkAndRecenter = async (coordinate) => {
+    if (!mapRef.current) return;
+
+    try {
+      const point = await mapRef.current.pointForCoordinate(coordinate);
+
+      const isNearEdge =
+        point.x < EDGE_PADDING ||
+        point.y < EDGE_PADDING ||
+        point.x > width - EDGE_PADDING ||
+        point.y > height - EDGE_PADDING;
+
+      if (isNearEdge) {
+        mapRef.current.animateCamera(
+          {
+            center: coordinate,
+            pitch: 0,
+            heading: 0,
+            zoom: 16
+          },
+          { duration: 800 }
+        );
+      }
+    } catch (e) {}
+  };
+
+  /* ---------------------------------- */
+  /* MAIN TRACKING EFFECT                */
+  /* ---------------------------------- */
+
+ useEffect(() => {
+  if (!deviceOrigin) return;
+
+  const { latitude, longitude, deviceId } = deviceOrigin; // deviceId must be part of deviceOrigin
+  const now = Date.now();
+
+  // ---------- RESET FOR NEW VRN ----------
+  if (currentDeviceRef.current !== deviceId) {
+    animatedCoordinate.setValue({
+      latitude,
+      longitude,
+      latitudeDelta: 0.009,
+      longitudeDelta: 0.009
+    });
+    animatedRotation.setValue(deviceDirAngle || 0);
+
+    lastCoordinateRef.current = { latitude, longitude };
+    lastRotationRef.current = deviceDirAngle || 0;
+    lastUpdateTimeRef.current = now;
+
+    currentDeviceRef.current = deviceId;
+    // do not return here; continue with animation if needed
+  }
+
+  /* ---------- LEARN UPDATE INTERVAL ---------- */
+  const timeSinceLastUpdate = now - (lastUpdateTimeRef.current || now);
+  expectedIntervalRef.current = timeSinceLastUpdate;
+  lastUpdateTimeRef.current = now;
+
+  /* ---------- ROTATION ---------- */
+  const movementHeading = getHeadingFromCoords(
+    lastCoordinateRef.current,
+    { latitude, longitude }
+  );
+
+  const steps = 500;
+  let stepIndex = 0;
+
+  const animationDuration = Math.min(
+    Math.max(timeSinceLastUpdate, MIN_ANIM_DURATION),
+    MAX_ANIM_DURATION
+  );
+  lastMoveDurationRef.current = animationDuration;
+
+  const rotationInterval = setInterval(() => {
+    if (stepIndex >= steps) {
+      clearInterval(rotationInterval);
+      return;
     }
 
-    useFocusEffect(React.useCallback(() => {
-        mainPageRefresh()
-    }, []))
+    const current = lastRotationRef.current;
+    const delta = ((movementHeading - current + 540) % 360) - 180;
+    const step = delta / (steps - stepIndex);
+    const newAngle = current + step;
 
-    const handleSynchdata = async () => {
-        setLoading(true);
-        try {
-            
-            const response = await dispatch(getDashboarddetaildata());
-    
-          
-            const updatedTripsSummary = response?.TripsSummary || TripsSummary;
-            const updatedDriverActivity = response?.DriverActivityDetailObj || DriverActivityDetailObj;
-    
-            if (updatedTripsSummary) {
-                await AsyncStorage.setItem('TripsSummary', JSON.stringify(updatedTripsSummary));
-                console.log("TripsSummary stored successfully:", updatedTripsSummary);
-                setSynchtripdata(updatedTripsSummary);
-            } else {
-                console.log("TripsSummary is null or undefined, data won't be stored!");
-            }
-    
-            if (updatedDriverActivity) {
-                console.log("DriverActivityDetailObj before storing:", updatedDriverActivity);
-                await AsyncStorage.setItem('DriverActivityDetailObj', JSON.stringify(updatedDriverActivity));
-                const storedDriverActivity = await AsyncStorage.getItem('DriverActivityDetailObj');
-                console.log("Stored DriverActivityDetailObj:", JSON.parse(storedDriverActivity));
-                setSynchdriveractivity(updatedDriverActivity);
-            } else {
-                console.log("DriverActivityDetailObj is null or undefined, data won't be stored!");
-            }
-        } catch (error) {
-            console.error("Error in handleSynchdata:", error);
-        } finally {
-            setLoading(false);
-        }
-    };
+    animatedRotation.setValue(newAngle);
+    lastRotationRef.current = newAngle;
 
-    useEffect(() => {
-      
+    stepIndex++;
+  }, animationDuration / steps);
 
-        if (synctripdata) {
-            console.log("TripsSummary Data:", synctripdata);
-        }
-        if (synchdriveractivty) {
-            console.log("Driver Activity State Data:", synchdriveractivty);
-        }
-    }, [synctripdata, synchdriveractivty]);
+  /* ---------- ADAPTIVE MOVEMENT ---------- */
+  animatedCoordinate.timing({
+    latitude,
+    longitude,
+    duration: animationDuration,
+    easing: Easing.linear,
+    useNativeDriver: false
+  }).start(() => {
+    checkAndRecenter({ latitude, longitude });
+  });
+
+  lastCoordinateRef.current = { latitude, longitude };
+
+}, [deviceOrigin?.latitude, deviceOrigin?.longitude, deviceOrigin?.deviceId]);
 
 
+  
 
-    return (
-        <SafeAreaView style={{ flex: 1, backgroundColor: "white" }}>
-            {isLoading && <Loader />}
-     
-            <ScrollView
-                refreshControl={
-                    <RefreshControl refreshing={false} onRefresh={mainPageRefresh} />
-                }
-                style={{ flex: 1, marginBottom: responsiveSizes(height, width, scale, fontScale, 60) }}>
-                <Text style={{ marginHorizontal: responsiveSizes(height, width, scale, fontScale, 20), marginTop: responsiveSizes(height, width, scale, fontScale, 20), color: "#656565", fontSize: resposiveFontSize(height, width, scale, fontScale, 14), fontFamily: FONTS.interRegular }}>Asset</Text>
-           
-                <View style={{ borderBottomWidth: responsiveSizes(height, width, scale, fontScale, 0.5), borderBottomColor: "grey", marginHorizontal: responsiveSizes(height, width, scale, fontScale, 20), marginVertical: responsiveSizes(height, width, scale, fontScale, 10) }} />
-               
-                <View>
-                    { loading ? (
-                        <ActivityIndicator size="small"/>
-                                   
-                    ): (
-                        <TouchableOpacity style={{ height: responsiveSizes(height, width, scale, fontScale, 30), marginBottom: responsiveSizes(height, width, scale, fontScale, 0), width: responsiveSizes(height, width, scale, fontScale, 120), padding: responsiveSizes(height, width, scale, fontScale, 0), marginTop: responsiveSizes(height, width, scale, fontScale, 15, ), alignSelf:'center' }}onPress={handleSynchdata}>
+  /* ---------------------------------- */
+  /* STALE DATA STOP (NO FREEZE RULE)    */
+  /* ---------------------------------- */
 
-                        <View style={{alignSelf:'center', display:'flex', flexDirection:'row'}}>
-                        <ICONS.Ionicons name='refresh' size={20}/><Text style={{fontSize: 16, marginLeft:3}} >Sync Latest Data</Text>
-                        </View>
-                       
-                    </TouchableOpacity>
-                    )
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (!lastUpdateTimeRef.current) return;
 
-                    }
-                </View>
-                <LinearGradient colors={["#CB7A00", "#FFBA09"]} style={{ margin: responsiveSizes(height, width, scale, fontScale, 10), marginTop: responsiveSizes(height, width, scale, fontScale, 5), borderRadius: responsiveSizes(height, width, scale, fontScale, 10) }}>
-                    <View style={{ paddingHorizontal: responsiveSizes(height, width, scale, fontScale, 15), paddingVertical: responsiveSizes(height, width, scale, fontScale, 5) }}>
-                        <Text style={{ color: "#FFFFFF", fontSize: resposiveFontSize(height, width, scale, fontScale, 18), fontFamily: FONTS.interExtraBold }}>Today Fuel Usage</Text>
-                        <View style={{ flexDirection: "row", paddingVertical: responsiveSizes(height, width, scale, fontScale, 15), paddingHorizontal: responsiveSizes(height, width, scale, fontScale, 25) }}>
-                            <Image source={ICON_IMAGES.GasPump} style={{ width: responsiveSizes(height, width, scale, fontScale, 70), height: responsiveSizes(height, width, scale, fontScale, 73), marginRight: responsiveSizes(height, width, scale, fontScale, 20) }} />
-                            <View>
-                                <Text style={{ fontSize: resposiveFontSize(height, width, scale, fontScale, 45), fontFamily: FONTS.interExtraBold, color: "white" }}>{synctripdata?.FuelConsume|| 0} <Text style={{ fontSize: resposiveFontSize(height, width, scale, fontScale, 16), fontFamily: FONTS.interRegular, }}> Liter</Text></Text>
-                                <Text style={{ fontSize: resposiveFontSize(height, width, scale, fontScale, 16), fontFamily: FONTS.interRegular, color: "white" }}>{synctripdata?.FuelAverage || 0} -km/L</Text>
-                            </View>
-                        </View>
-                    </View>
-                    <View style={{ borderTopWidth: responsiveSizes(height, width, scale, fontScale, 0.5), borderTopColor: "#FFFFFF", flexDirection: "row", flex: 1 }}>
-                        <View style={{ flex: 1, borderRightWidth: responsiveSizes(height, width, scale, fontScale, 0.5), borderRightColor: "#FFFFFF", alignItems: "center", justifyContent: "center" }}>
-                            <Text style={{ color: "#FFFFFF", fontSize: resposiveFontSize(height, width, scale, fontScale, 20), fontFamily: FONTS.interBold }}>{synctripdata?.TripDistance || 0} <Text style={{ color: "#AE6900", fontSize: resposiveFontSize(height, width, scale, fontScale, 16), fontFamily: FONTS.interMedium }}> KM</Text></Text>
-                        </View>
-                        <View style={{ flex: 1 }}>
-                            <View style={{ padding: responsiveSizes(height, width, scale, fontScale, 5), flex: 1, borderBottomWidth: responsiveSizes(height, width, scale, fontScale, 0.5), borderBottomColor: "#FFFFFF", alignItems: "flex-start", justifyContent: "center", paddingLeft: responsiveSizes(height, width, scale, fontScale, 25) }}>
-                                <Text style={{ color: "#FFFFFF", fontSize: resposiveFontSize(height, width, scale, fontScale, 16), fontFamily: FONTS.interBold }}>{synctripdata?.TravelTime || ""} <Text style={{ color: "#AE6900" }}> Drive</Text></Text>
-                            </View>
-                            <View style={{ padding: responsiveSizes(height, width, scale, fontScale, 5), flex: 1, alignItems: "flex-start", justifyContent: "center", paddingLeft: responsiveSizes(height, width, scale, fontScale, 25) }}>
-                                <Text style={{ color: "#FFFFFF", fontSize: resposiveFontSize(height, width, scale, fontScale, 16), fontFamily: FONTS.interBold }}>{synctripdata?.IdleTime || ""} <Text style={{ color: "#AE6900" }}> Idle</Text></Text>
-                            </View>
-                        </View>
+      const now = Date.now();
+      const staleTime =
+        expectedIntervalRef.current * GRACE_MULTIPLIER;
 
-                    </View>
-                </LinearGradient>
-                <Text style={{ alignSelf: "center", textAlign: "center", color: "orange", fontFamily: FONTS.interBold, fontSize: resposiveFontSize(height, width, scale, fontScale, 16) }}>Driver Behavior</Text>
-                <View style={{ alignItems: "center", justifyContent: "center" }}>
-                    <LineChart
-                        data={{
-                            // labels: ["Over Speed", "Harsh Break", "Accident", "Harsh Acceleration", "Harsh Cornering"],
-                            labels: ["Cornering", "Breaking", "Accelerating", "OverSpeed"],
-                            datasets: [
-                                {
-                                    data: [
-                                        // DrivingBehaviourObj["Accident"] || 0,
-                                        synchdriveractivty?.["Harsh Cornering"] || 0,
-                                        synchdriveractivty?.["Harsh Break"] || 0,
-                                        synchdriveractivty?.["Harsh Acceleration"] || 0,
-                                        synchdriveractivty?.["Over Speed"] || 0,
-                                    ]
-                                }
-                            ]
-                        }}
-                        width={width - responsiveSizes(height, width, scale, fontScale, 20)} // from react-native
-                        height={responsiveSizes(height, width, scale, fontScale, 220)}
-                        yAxisInterval={4} // optional, defaults to 1
-                        withShadow={true}
-                        withInnerLines={true}
-                        withOuterLines={true}
-                        withVerticalLines={true}
-                        chartConfig={{
-                            backgroundColor: "#0F52BA",
-                            backgroundGradientFrom: "#0F52BA",
-                            backgroundGradientTo: "#0F52BA",
-                            decimalPlaces: 2, // optional, defaults to 2dp
-                            color: (opacity = 1) => `rgba(255, 255, 255, ${opacity})`,
-                            labelColor: (opacity = 1) => `rgba(255, 255, 255, ${opacity})`,
-                            propsForLabels: {
-                                alignmentBaseline: "text-top",
-                                fontFamily: FONTS.interMedium,
+      if (now - lastUpdateTimeRef.current > staleTime) {
+        animatedCoordinate.stopAnimation(); // true offline
+      }
+    }, 2000);
 
-                            },
-                            style: {
-                            },
-                            propsForDots: {
-                                r: "5",
-                                strokeWidth: "2",
-                                stroke: "#0F52BA"
-                            }
-                        }}
-                        style={{
-                            marginVertical: responsiveSizes(height, width, scale, fontScale, 10),
-                            marginBottom: responsiveSizes(height, width, scale, fontScale, 25),
-                            borderRadius: responsiveSizes(height, width, scale, fontScale, 10),
+    return () => clearInterval(interval);
+  }, []);
 
-                        }}
-                    />
-                </View>
 
-            </ScrollView>
-             <Modal
-                animationType="slide"
-                transparent={true}
-                visible={(!fuelPrice || fuelPrice <= 0)}
+
+
+  /* ---------------------------------- */
+  /* RENDER (UNCHANGED)                  */
+  /* ---------------------------------- */
+
+  return (
+    <View style={styles}>
+      {!trackScreen?.visible && secondMetter?.visible && (
+        <View
+          style={{
+            zIndex: 90,
+            position: "absolute",
+            top: responsiveSizes(height, width, scale, fontScale, 90),
+            left: responsiveSizes(height, width, scale, fontScale, 20),
+            width: responsiveSizes(height, width, scale, fontScale, 80),
+            height: responsiveSizes(height, width, scale, fontScale, 40),
+            borderRadius: responsiveSizes(height, width, scale, fontScale, 20),
+            elevation: 5,
+            backgroundColor: "white",
+            justifyContent: "center",
+            alignItems: "center"
+          }}
+        >
+          <Text
+            style={{
+              fontSize: resposiveFontSize(height, width, scale, fontScale, 18),
+              fontFamily: FONTS.interBold,
+              color: "#5E77F9"
+            }}
+          >
+            {secondMetter?.value || ""}
+          </Text>
+        </View>
+      )}
+
+
+
+      {mapControllsFlags && (
+  <View style={{ position: "absolute", top: responsiveSizes(height, width, scale, fontScale, trackScreen?.visible ? 120 : 140), left: responsiveSizes(height, width, scale, fontScale, 20), zIndex: 100 }}>
+    {mapControllsFlags.traffic && (
+      <TouchableOpacity onPress={() => setShowTrafic(!showTrafic)} activeOpacity={0.7} style={{ height: responsiveSizes(height, width, scale, fontScale, 40), marginBottom: responsiveSizes(height, width, scale, fontScale, 5), width: responsiveSizes(height, width, scale, fontScale, 40), padding: responsiveSizes(height, width, scale, fontScale, 5), elevation: 5, backgroundColor: "white", borderColor: "#000000", borderWidth: responsiveSizes(height, width, scale, fontScale, 0.4), borderRadius: responsiveSizes(height, width, scale, fontScale, 5), justifyContent: "center", alignItems: "center" }}>
+        <SVG_ICONS.TrafficLight />
+      </TouchableOpacity>
+    )}
+    {mapControllsFlags.modes && (
+      <TouchableOpacity onPress={() => setMapTypeNumber((mapTypeNumber > 1) ? 0 : (mapTypeNumber + 1))} activeOpacity={0.7} style={{ height: responsiveSizes(height, width, scale, fontScale, 40), marginBottom: responsiveSizes(height, width, scale, fontScale, 5), width: responsiveSizes(height, width, scale, fontScale, 40), padding: responsiveSizes(height, width, scale, fontScale, 5), elevation: 5, backgroundColor: "white", borderColor: "#000000", borderWidth: responsiveSizes(height, width, scale, fontScale, 0.4), borderRadius: responsiveSizes(height, width, scale, fontScale, 5), justifyContent: "center", alignItems: "center" }}>
+        <SVG_ICONS.Layers />
+      </TouchableOpacity>
+    )}
+    {mapControllsFlags.share && !trackScreen?.tracking && (
+      <TouchableOpacity activeOpacity={0.7} onPress={() => onShare()} style={{ height: responsiveSizes(height, width, scale, fontScale, 40), marginBottom: responsiveSizes(height, width, scale, fontScale, 5), width: responsiveSizes(height, width, scale, fontScale, 40), padding: responsiveSizes(height, width, scale, fontScale, 5), elevation: 5, backgroundColor: "white", borderColor: "#000000", borderWidth: responsiveSizes(height, width, scale, fontScale, 0.4), borderRadius: responsiveSizes(height, width, scale, fontScale, 5), justifyContent: "center", alignItems: "center" }}>
+        <SVG_ICONS.Connect />
+      </TouchableOpacity>
+    )}
+    {mapControllsFlags.tracking && !trackScreen?.tracking && (
+      <TouchableOpacity activeOpacity={0.7} onPress={() => setTrackScreen(prev => ({ ...prev, visible: true }))} style={{ height: responsiveSizes(height, width, scale, fontScale, 40), marginBottom: responsiveSizes(height, width, scale, fontScale, 5), width: responsiveSizes(height, width, scale, fontScale, 40), padding: responsiveSizes(height, width, scale, fontScale, 5), elevation: 5, backgroundColor: "white", borderColor: "#000000", borderWidth: responsiveSizes(height, width, scale, fontScale, 0.4), borderRadius: responsiveSizes(height, width, scale, fontScale, 5), justifyContent: "center", alignItems: "center" }}>
+        <SVG_ICONS.LocationUpdate />
+      </TouchableOpacity>
+    )}
+  </View>
+)}
+
+
+      <MapView
+        ref={mapRef}
+        mapType={typeOfMap[mapTypeNumber]}
+        provider={Platform.OS === "ios" ? PROVIDER_DEFAULT : PROVIDER_GOOGLE}
+        style={{ flex: 1 }}
+        showsTraffic={showTrafic}
+        rotateEnabled={true}
+        pitchEnabled={false}
+        onMapReady={() => {
+          if (mapRef.current && deviceOrigin) {
+            mapRef.current.animateCamera(
+              {
+                center: deviceOrigin,
+                pitch: 0,
+                heading: 0,
+                zoom: 16
+              },
+              { duration: 0 }
+            );
+          }
+        }}
+      >
+        {deviceOrigin && (
+          <Marker.Animated
+           key={deviceOrigin?.deviceId} 
+            coordinate={animatedCoordinate}
+            anchor={{ x: 0.5, y: 0.5 }}
+            flat
+        rotation={animatedRotation}
+          >
+            <View
+              style={{
+                height: responsiveSizes(height, width, scale, fontScale, 50),
+                width: responsiveSizes(height, width, scale, fontScale, 50)
+              }}
             >
-                <View style={styles.modalContainer}>
-                    <View style={styles.modalContent}>
-                        <Text style={styles.modalCaption}>Add Current Fuel Price.</Text>
-                        <TextInput
-                            style={styles.modalInput}
-                            keyboardType="numeric"
-                            onChangeText={(text) => setEnteredFuelPrice(text)}
-                        />
-                        <TouchableOpacity
-                            style={styles.modalButton}
-                            onPress={() => dispatch(setFuelPrice(enteredFuelPrice))}
-                            disabled={enteredFuelPrice <= 0}
-                        >
-                            <Text style={styles.modalButtonText}>OK</Text>
-                        </TouchableOpacity>
-                    </View>
-                </View>
-            </Modal> 
-            <BottomNavBar activeName="home" />
-        </SafeAreaView>
-    );
+              {markerIconForMap(deviceType, deviceStatus)}
+            </View>
+          </Marker.Animated>
+        )}
+
+        {currentLocation && deviceOrigin && trackScreen?.visible && (
+          <MapViewDirections
+            origin={currentLocation}
+            destination={deviceOrigin}
+            apikey={"AIzaSyAiRbJHSsHy9Y2tp4-yjOHXouUc98IjkOk"}
+            strokeWidth={7}
+            strokeColor="#3A66FF"
+            mode="DRIVING"
+          />
+        )}
+      </MapView>
+    </View>
+  );
 };
-export default React.memo(Dashboard);
+
+export default React.memo(MainMapViewComp);
