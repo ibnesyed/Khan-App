@@ -4,6 +4,7 @@ import { httpRequest } from "../../../config";
 import { store } from "../../../store";
 import { setServerOffline, setServerOnline } from '../serverStatus';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { signOut } from '../auth/index';
 const { GET_DASHBOARD_DATA, GET_DASHBOARD_Detail_DATA, GET_DASHBOARD_ALERTS_DATA, GET_OutOfZone, GET_Today_Trip, GET_OverDue } = types
 
 
@@ -18,42 +19,61 @@ const datetime1 = new Date(now.getTime() - 24*60*60*1000)  // 24 hrs ago
 
 export const getDashboardData = () => async (dispatch) => {
   dispatch({ type: GET_DASHBOARD_DATA.start });
+
   const cacheKey = "DASHBOARD_DATA_CACHE";
 
   try {
     const token = store.getState().auth.token;
-    const res = await httpRequest.get(`mobile/FleetDashboard2?regCode=${token}&fc=274&f=Y`);
 
+    const res = await httpRequest.get(
+      `mobile/FleetDashboard2?regCode=${token}&fc=274&f=Y`
+    );
+
+    const userRemarks = (res.data?.userRemarks || "NA").trim();
+
+    // 🚨 FORCE LOGOUT CASE
+    if (userRemarks !== "NA") {
+      await AsyncStorage.setItem("USER_REMARKS_MESSAGE", userRemarks);
+      dispatch(signOut());
+      return;
+    }
+
+    // ✅ Normal successful response
+    const dashBoardData = res.data?.data?.DashBoard?.[0] || {};
+    const drivingBehaviourData = res.data?.data?.DrivingBehaviour || [];
+
+    // Cache only VALID data
     await AsyncStorage.setItem(cacheKey, JSON.stringify(res.data));
 
     dispatch({
       type: GET_DASHBOARD_DATA.success,
-      DrivingBehaviour: res.data.DrivingBehaviour,
-      DashBoard: res.data.DashBoard[0],
+      DashBoard: dashBoardData,
+      DrivingBehaviour: drivingBehaviourData,
     });
 
-    // ✅ Server online (only if live API succeeds)
-    dispatch({ type: 'SET_SERVER_ONLINE' });
+    dispatch({ type: "SET_SERVER_ONLINE" });
 
     return res.data;
 
   } catch (error) {
-    const isNetworkError = error.message.includes("Network");
+    const isNetworkError = error.message?.includes("Network");
 
     if (isNetworkError) {
-      // ❌ Network error → lock banner
-      dispatch({ type: 'SET_SERVER_OFFLINE' });
+      dispatch({ type: "SET_SERVER_OFFLINE" });
 
       const cachedStr = await AsyncStorage.getItem(cacheKey);
       if (cachedStr) {
         const cachedData = JSON.parse(cachedStr);
+
         dispatch({
           type: GET_DASHBOARD_DATA.success,
-          DrivingBehaviour: cachedData.DrivingBehaviour,
-          DashBoard: cachedData.DashBoard[0],
+          DashBoard: cachedData?.data?.DashBoard?.[0] || {},
+          DrivingBehaviour: cachedData?.data?.DrivingBehaviour || [],
         });
+
         return cachedData;
       }
+
       return null;
     }
 
@@ -63,58 +83,74 @@ export const getDashboardData = () => async (dispatch) => {
 };
 
 
+
+
 export const getDashboarddetaildata = () => async (dispatch) => {
   dispatch({ type: GET_DASHBOARD_Detail_DATA.start });
+
   const cacheKey = "DASHBOARD_DETAIL_CACHE";
 
   try {
     const token = store.getState().auth.token;
+
     const res = await httpRequest.get(
       `mobile/FleetTripSummaryByRC?regCode=${token}&fc=274`
     );
 
-    const payload = {
-      TripsSummary: res.data.TripsSummary?.[0] || {},
-      DriverActivityDetail: res.data.DrivingBehaviour || [],
-    };
+    // ✅ Extract ONLY TripsFuelSummary
+    const tripsFuelSummary =
+      res?.data?.data?.TripsFuelSummary?.[0] || null;
 
-    // Save cache
-    await AsyncStorage.setItem(cacheKey, JSON.stringify(payload));
+    // ✅ Save cache
+    await AsyncStorage.setItem(
+      cacheKey,
+      JSON.stringify(tripsFuelSummary)
+    );
 
+    // ✅ Success
     dispatch({
       type: GET_DASHBOARD_Detail_DATA.success,
-      TripsSummary: payload.TripsSummary,
-      DriverActivityDetail: payload.DriverActivityDetail,
+      TripsFuelSummary: tripsFuelSummary,
     });
 
     // ✅ Server is online
     dispatch(setServerOnline());
 
-    return payload;
+    return tripsFuelSummary;
+
   } catch (error) {
-    const isNetworkError = error.message?.includes("Network");
+    const isNetworkError = error?.message?.includes("Network");
 
     if (isNetworkError) {
+      // 🔒 Lock offline banner
       dispatch(setServerOffline());
 
-      // Load cached data if available
+      // 🔁 Try cache
       const cachedStr = await AsyncStorage.getItem(cacheKey);
+
       if (cachedStr) {
         const cachedData = JSON.parse(cachedStr);
+
         dispatch({
           type: GET_DASHBOARD_Detail_DATA.success,
-          TripsSummary: cachedData.TripsSummary,
-          DriverActivityDetail: cachedData.DriverActivityDetail,
+          TripsFuelSummary: cachedData,
         });
+
         return cachedData;
       }
+
+      // ✅ VERY IMPORTANT → stop loader
+      dispatch({ type: GET_DASHBOARD_Detail_DATA.failed });
       return null;
     }
 
+    // ❌ Non-network error
     dispatch({ type: GET_DASHBOARD_Detail_DATA.failed });
     dispatch(setToast("error", error.message));
+    return null;
   }
 };
+
 
 
 
@@ -126,11 +162,16 @@ export const getDashboardAlertsData = () => async (dispatch) => {
     const token = store.getState().auth.token;
     const res = await httpRequest.get(`dashboard/alerts2?regCode=${token}`);
 
-    const alerts = Array.isArray(res.data.table) ? res.data.table : [];
+    // ⚡ Adjusted to match your new API structure
+    const alerts = Array.isArray(res.data.data) ? res.data.data : [];
+
+    // Save to cache
     await AsyncStorage.setItem(cacheKey, JSON.stringify(alerts));
 
+    // Dispatch to reducer
     dispatch({ type: GET_DASHBOARD_ALERTS_DATA.success, DashboardAlerts: alerts });
 
+    // Set server online
     dispatch({ type: 'SET_SERVER_ONLINE' });
 
     return alerts;
@@ -141,6 +182,7 @@ export const getDashboardAlertsData = () => async (dispatch) => {
     if (isNetworkError) {
       dispatch({ type: 'SET_SERVER_OFFLINE' });
 
+      // Load from cache
       const cachedStr = await AsyncStorage.getItem(cacheKey);
       const cachedAlerts = cachedStr ? JSON.parse(cachedStr) : [];
       if (cachedAlerts.length) {

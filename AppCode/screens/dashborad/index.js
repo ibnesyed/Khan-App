@@ -257,12 +257,12 @@ offlineText: {
   state => state.dashboard.isServerOffline
 );
   const messagesCount = useSelector(({ messages }) => messages.messagesCount)
-  const { DashBoard, DrivingBehaviourObj, DriverActivityDetailObj, TripsSummary, isLoading } = useSelector(({ dashboard }) => dashboard)
+  const { DashBoard,DrivingBehaviour, DrivingBehaviourObj, DriverActivityDetailObj, TripsFuelSummary, isLoading } = useSelector(({ dashboard }) => dashboard)
   // const [loading, setLoading] = useState(false);
   
 
-  const [synctripdata, setSynchtripdata] = useState(null);
-  const [synchdriveractivty, setSynchdriveractivity] = useState(null);
+  // const [synctripdata, setSynchtripdata] = useState(null);
+  // const [synchdriveractivty, setSynchdriveractivity] = useState(null);
 
 
 
@@ -283,56 +283,42 @@ useEffect(() => {
 
 
 
-  useEffect(() => {
-  const loadsynchdata = async () => {
-    try {
-      const tripsummerydata = await AsyncStorage.getItem('TripsSummary');
-     const driveractivityData = await AsyncStorage.getItem('DriverActivityDetail')
-
-      if (tripsummerydata) setSynchtripdata(JSON.parse(tripsummerydata));
-      if (driveractivityData) setSynchdriveractivity(JSON.parse(driveractivityData));
-    } catch (error) {
-      console.error('Error loading sync data:', error);
-    }
-  };
-
-  loadsynchdata();
-}, []);
 
 
 
 
-  const behaviourLabels = [
-    "Cornering",
-    "Acceleration",
-    "Breaking",
-    "Over Speed",
-    "Accident"
-  ];
+const behaviourLabels = [
+  "Harsh Accel",
+  "Accident",
+  "Harsh Break",
+  "Over Speed",
+  "Harsh Cornering",
+];
 
-  const behaviourKeys = [
-    "Harsh Cornering",
-    "Harsh Acceleration",
-    "Harsh Break",
-    "Over Speed",
-    "Accident"
-  ];
+  // const behaviourKeys = [
+  //   "Harsh Cornering",
+  //   "Harsh Acceleration",
+  //   "Harsh Break",
+  //   "Over Speed",
+  //   "Accident"
+  // ];
 
-  const behaviourCounts = behaviourKeys.map(
-    key => synchdriveractivty?.[key] || 0
-  );
+  // const behaviourCounts = behaviourKeys.map(
+  //   key => synchdriveractivty?.[key] || 0
+  // );
 
 
 
-  const isAllZero = behaviourCounts.every(value => value === 0);
+  // const isAllZero = behaviourCounts.every(value => value === 0);
 
-  // Temporary preview values (ONLY for UI testing)
-  const previewBehaviourValues = [0, 0, 0, 0, 0];
+  // // Temporary preview values (ONLY for UI testing)
+  // const previewBehaviourValues = [0, 0, 0, 0, 0];
 
   // Final values used by chart
-  const chartBehaviourValues = isAllZero
-    ? previewBehaviourValues
-    : behaviourCounts;
+const chartBehaviourValues = behaviourLabels.map(label => {
+  const item = DrivingBehaviour?.find(d => d.alm_desc === label);
+  return item ? item.alm_count : 0;
+});
 
 
 
@@ -383,28 +369,33 @@ useEffect(() => {
 
 const handleSynchdata = async () => {
   try {
-    // Fetch APIs (each API internally handles offline lock)
-    const d0 = await dispatch(getLiveData());
-    const d1 = await dispatch(getDashboardData());
-    const d2 = await dispatch(getDashboarddetaildata());
-    const d3 = await dispatch(getDashboardAlertsData());
+    // ✅ set local loading if needed
+    // dispatch({ type: 'SET_LOADING_TRUE' }) // optional, using Redux loading
 
-    // ✅ Update local states with fetched or cached data
-    if (d2) {
-      setSynchtripdata(d2.TripsSummary);
-      setSynchdriveractivity(d2.DriverActivityDetail);
+    // Fetch APIs safely
+    const [d0, d1, d2, d3] = await Promise.allSettled([
+      dispatch(getLiveData()),
+      dispatch(getDashboardData()),
+      dispatch(getDashboarddetaildata()),
+      dispatch(getDashboardAlertsData()),
+    ]);
+
+    // Only update dashboardAlerts if API succeeded
+    if (d3.status === 'fulfilled' && d3.value) setDashboardAlerts(d3.value);
+
+    // TripsFuelSummary fallback
+    if (d2.status === 'fulfilled' && d2.value) {
+      // already stored in Redux
     }
-
-    if (d3) setDashboardAlerts(d3);
-
-    // ❌ DO NOT call setServerOnline() here!
-    // Banner lock should persist if Network Error happened previously
 
   } catch (error) {
     console.log("handleSynchdata error:", error.message);
-    // ❌ Unexpected errors only, offline lock already handled by APIs
+  } finally {
+    // ✅ always stop loader
+    // dispatch({ type: 'SET_LOADING_FALSE' }) // if you want to control Redux
   }
 };
+
 
 
 
@@ -432,20 +423,56 @@ const handleSynchdata = async () => {
 
 
 
-  useEffect(() => {
+  // useEffect(() => {
 
 
-    if (synctripdata) {
-      console.log("TripsSummary Data:", synctripdata);
-    }
-    if (synchdriveractivty) {
-      console.log("Driver Activity State Data:", synchdriveractivty);
-    }
-  }, [synctripdata, synchdriveractivty]);
+  //   if (synctripdata) {
+  //     console.log("TripsSummary Data:", synctripdata);
+  //   }
+  //   if (synchdriveractivty) {
+  //     console.log("Driver Activity State Data:", synchdriveractivty);
+  //   }
+  // }, [synctripdata, synchdriveractivty]);
 
 
 
+const fuel = TripsFuelSummary || {};
 
+
+const formatTime = (timeStr) => {
+  if (!timeStr) return "--";
+
+  // Split "DD days:HH:MM:SS"
+  const [daysPart, hmsPart] = timeStr.split(" days:");
+  if (!hmsPart) return timeStr; // fallback
+
+  const days = parseInt(daysPart, 10) || 0;
+  const [hoursStr, minutesStr, secondsStr] = hmsPart.split(":");
+  const hours = (parseInt(hoursStr, 10) || 0) + days * 24;
+  const minutes = parseInt(minutesStr, 10) || 0;
+  const seconds = parseInt(secondsStr, 10) || 0;
+
+  return `${hours}h ${minutes}m ${seconds}s`;
+};
+
+const formatDistance = (distance) => {
+  if (distance == null) return "0";
+  return (Math.round(distance * 10) / 10).toFixed(1); // rounds to 1 decimal
+};
+const formatOneDecimal = (num) => {
+  if (num == null) return "0";
+  return (Math.round(num * 10) / 10).toFixed(1);
+};
+
+// const {
+//   FuelConsume = 0,
+//   FuelAverage = 0,
+//   FuelCost = 0,
+//   TripCount = 0,
+//   TripDistance = 0,
+//   TravelTime = '--',
+//   IdleTime = '--',
+// } = fuel;
 
 
   return (
@@ -1019,7 +1046,7 @@ const handleSynchdata = async () => {
                 marginBottom: responsiveSizes(height, width, scale, fontScale, 10),
               }}
             >
-              {synctripdata?.FuelConsume || 0}
+             {formatOneDecimal(fuel?.FuelConsume)}
               <Text
                 style={{
                   fontSize: resposiveFontSize(height, width, scale, fontScale, 16),
@@ -1038,7 +1065,7 @@ const handleSynchdata = async () => {
                   color: "#92400E",
                 }}
               >
-                Avg: {synctripdata?.FuelAverage || 0} km/L
+                Avg: {fuel?.FuelAverage || 0} km/L
               </Text>
 
               <Text
@@ -1048,7 +1075,7 @@ const handleSynchdata = async () => {
                   color: "#92400E",
                 }}
               >
-                Cost: PKR {synctripdata?.FuelCost || 0}
+                Cost: PKR {fuel?.FuelCost || 0}
               </Text>
             </View>
           </LinearGradient>
@@ -1059,16 +1086,16 @@ const handleSynchdata = async () => {
             }}
           >
             <View style={styles.statsRow}>
-              <StatItem label="Trips" value={synctripdata?.TripCount || 0} />
+              <StatItem label="Trips" value={fuel?.TripCount} />
               <StatItem
                 label="Distance"
-                value={`${synctripdata?.TripDistance || 0} km`}
+                value={`${formatDistance(fuel?.TripDistance)} km`}
               />
             </View>
 
             <View style={styles.statsRow}>
-              <StatItem label="Drive Time" value={synctripdata?.TravelTime || "--"} />
-              <StatItem label="Idle Time" value={synctripdata?.IdleTime || "--"} />
+              <StatItem label="Drive Time" value={formatTime(fuel?.TravelTime)} />
+              <StatItem label="Idle Time" value={formatTime(fuel?.IdleTime)} />
             </View>
           </View>
         </View>
@@ -1105,11 +1132,7 @@ const handleSynchdata = async () => {
           <BarChart
             data={{
               labels: behaviourLabels,
-              datasets: [
-                {
-                  data: chartBehaviourValues,
-                },
-              ],
+             datasets: [{ data: chartBehaviourValues }],
             }}
             width={width - 50}
             height={240}

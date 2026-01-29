@@ -17,18 +17,16 @@ const initialState = {
   error: '',
 
   // 🔒 SERVER STATUS
-  isServerOffline: false,       // dynamic server state
-  isOfflineLocked: false,       // permanent banner lock after Network Error
+  isServerOffline: false,
+  isOfflineLocked: false,
 
   // DASHBOARD SUMMARY
   DashBoard: {},
   DrivingBehaviour: [],
   DrivingBehaviourObj: {},
 
-  // DASHBOARD DETAILS
-  TripsSummary: null,
-  DriverActivityDetail: [],
-  DriverActivityDetailObj: {},
+  // DASHBOARD DETAILS (Fuel)
+  TripsFuelSummary: null,
 
   // ALERTS
   DashboardAlerts: [],
@@ -47,20 +45,19 @@ export function dashboardData(state = initialState, action) {
 
     /* ===================== SERVER STATUS ===================== */
 
-   case 'SET_SERVER_OFFLINE':
-  return {
-    ...state,
-    isServerOffline: true,
-    isOfflineLocked: true, // lock banner permanently until app reload
-  };
+    case 'SET_SERVER_OFFLINE':
+      return {
+        ...state,
+        isServerOffline: true,
+        isOfflineLocked: true,
+      };
 
-case 'SET_SERVER_ONLINE':
-  // Only remove banner if not permanently locked
-  if (state.isOfflineLocked) return state;
-  return {
-    ...state,
-    isServerOffline: false,
-  };
+    case 'SET_SERVER_ONLINE':
+      if (state.isOfflineLocked) return state;
+      return {
+        ...state,
+        isServerOffline: false,
+      };
 
     case 'RESET_OFFLINE_LOCK':
       return {
@@ -88,6 +85,7 @@ case 'SET_SERVER_ONLINE':
               return acc;
             }, {})
           : {};
+
       return {
         ...state,
         isLoading: false,
@@ -97,24 +95,14 @@ case 'SET_SERVER_ONLINE':
       };
     }
 
-    /* ===================== DASHBOARD DETAILS ===================== */
+    /* ===================== DASHBOARD DETAILS (FUEL ONLY) ===================== */
 
-    case GET_DASHBOARD_Detail_DATA.success: {
-      const DriverActivityDetailObj =
-        Array.isArray(action.DriverActivityDetail) && action.DriverActivityDetail.length
-          ? action.DriverActivityDetail.reduce((acc, { alm_desc, alm_count }) => {
-              acc[alm_desc] = alm_count;
-              return acc;
-            }, {})
-          : {};
+    case GET_DASHBOARD_Detail_DATA.success:
       return {
         ...state,
         isLoading: false,
-        TripsSummary: action.TripsSummary,
-        DriverActivityDetail: action.DriverActivityDetail,
-        DriverActivityDetailObj,
+        TripsFuelSummary: action.TripsFuelSummary,
       };
-    }
 
     /* ===================== DASHBOARD ALERTS ===================== */
 
@@ -126,6 +114,7 @@ case 'SET_SERVER_ONLINE':
               return acc;
             }, {})
           : {};
+
       return {
         ...state,
         isLoading: false,
@@ -146,7 +135,7 @@ case 'SET_SERVER_ONLINE':
       return { ...state, isLoading: false, OverDueList: action.OverDueList };
 
     /* ===================== FAILED STATES ===================== */
-    // No changes — offline lock already set in API if needed
+
     case GET_DASHBOARD_DATA.failed:
     case GET_DASHBOARD_Detail_DATA.failed:
     case GET_DASHBOARD_ALERTS_DATA.failed:

@@ -12,8 +12,10 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Keyboard 
+  Keyboard,
+  Animated  
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CompleteLogo } from "../../Components";
 import {
   FONTS,
@@ -38,6 +40,8 @@ const Login = ({
   const isLoading = useSelector(({ auth }) => auth.isLoading);
   const [isPasswordVisible, setPasswordVisibility] = useState(false);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+    const [serverMessage, setServerMessage] = useState("");
+    const [fadeAnim] = useState(new Animated.Value(0));
 
 
 
@@ -55,6 +59,40 @@ const Login = ({
     hideListener.remove();
   };
 }, []);
+
+
+
+useEffect(() => {
+  let timer;
+  const loadServerMessage = async () => {
+    const message = await AsyncStorage.getItem("USER_REMARKS_MESSAGE");
+    if (message && message !== "NA") {
+      setServerMessage(message);
+      await AsyncStorage.removeItem("USER_REMARKS_MESSAGE");
+
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true,
+      }).start();
+
+      timer = setTimeout(() => {
+        Animated.timing(fadeAnim, {
+          toValue: 0,
+          duration: 500,
+          useNativeDriver: true,
+        }).start(() => setServerMessage(""));
+      }, 4000);
+    }
+  };
+  loadServerMessage();
+
+  return () => {
+    if (timer) clearTimeout(timer);
+  };
+}, []);
+
+
 
   const styles = StyleSheet.create({
     container: {
@@ -171,6 +209,61 @@ const Login = ({
         <Text style={styles.welcomeText}>Welcome to</Text>
         <CompleteLogo />
       </View>
+
+
+
+<Animated.View
+  style={{
+    opacity: fadeAnim,
+    position: "absolute",
+    top: 50,
+    left: 0,
+    right: 0,
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 9999,
+    paddingHorizontal: 20,
+  }}
+>
+
+{serverMessage ? (
+  <View
+    style={{
+      position: "absolute",
+      top: 50,
+      left: 0,
+      right: 0,
+      justifyContent: "center",
+      alignItems: "center",
+      zIndex: 9999,
+      paddingHorizontal: 20,
+    }}
+  >
+    <View
+      style={{
+        backgroundColor: "#ffe5e5",
+        paddingHorizontal: 30,
+        paddingVertical: 5,
+        borderRadius: 8,
+     
+      }}
+    >
+      <Text
+        style={{
+          color: "red",
+          fontSize: 14,
+          fontFamily: FONTS.interMedium,
+          textAlign: "center",
+        }}
+      >
+        {serverMessage}
+      </Text>
+    </View>
+  </View>
+) : null}
+
+
+</Animated.View>
 
       {/* ---------- MIDDLE ---------- */}
       <View style={[
