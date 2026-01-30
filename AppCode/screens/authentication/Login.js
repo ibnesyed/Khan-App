@@ -185,9 +185,11 @@ useEffect(() => {
 
     /** FOOTER **/
     footer: {
+      position:'absolute',
       paddingBottom: responsiveSizes(height, width, scale, fontScale, 12),
       alignItems: "center",
-      marginBottom: 20,
+      alignSelf:'center',
+      bottom:40
     },
 
     footerText: {

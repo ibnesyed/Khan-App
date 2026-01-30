@@ -10,15 +10,15 @@ const CompleteLogo = () => {
             alignItems: "center",
          
             alignSelf:'center',
-            marginTop:'5%'
+            marginTop:'15%'
         },
         logo: {
-            width: responsiveSizes(height, width, scale, fontScale,70),
-            height: responsiveSizes(height, width, scale, fontScale,70),
+            width: responsiveSizes(height, width, scale, fontScale,50),
+            height: responsiveSizes(height, width, scale, fontScale,50),
         },
         logo_name: {
-            width: responsiveSizes(height, width, scale, fontScale,250),
-            height: responsiveSizes(height, width, scale, fontScale,50),
+            width: responsiveSizes(height, width, scale, fontScale,230),
+            height: responsiveSizes(height, width, scale, fontScale,40),
             marginTop:10,
         }
     });

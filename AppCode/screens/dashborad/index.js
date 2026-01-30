@@ -991,7 +991,7 @@ const formatOneDecimal = (num) => {
 
 
 
-          <View>
+          {/* <View>
             <Text
               style={{
                 fontSize: 14,
@@ -1002,7 +1002,7 @@ const formatOneDecimal = (num) => {
             >
               Last 24hrs
             </Text>
-          </View>
+          </View> */}
 
           <LinearGradient
             colors={["#FFF7ED", "#FFEDD5"]}

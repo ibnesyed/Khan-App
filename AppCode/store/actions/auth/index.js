@@ -9,11 +9,13 @@ const { SING_IN, SING_OUT, CHANGE_PASSWORD, SET_FUEL_PRICE } = types
 
 export const signOut = () => async (dispatch) => {
   const token = await store.getState().auth.token
+  // const cmpId = await store.getState().auth.cmpId
+
 
   console.log("Web Token: ", token);
 
   try {
-    const res = await httpRequest.get(`user/logout?token=${token}`)
+    const res = await httpRequest.get(`user/logout2?regCode=${token}`)
     await AsyncStorage.removeItem('token')
     await AsyncStorage.removeItem('TripsSummary');
     await AsyncStorage.removeItem('DriverActivityDetailObj');

@@ -55,6 +55,12 @@ const styles = StyleSheet.create({
     useEffect(() => {
         dispatch(getFLeetOutOfZone())
     }, [])
+
+
+    useEffect(() => {
+  console.log("🟢 OutOfZoneList from Redux:", OutOfZoneList);
+
+}, [OutOfZoneList, isLoading]);
     // [{ "deviceId": "352503094240741", "deviceStatus": "ACC Off,Immobilizer Off,Parked", "gpsDateTime": "2023-09-29T00:48:12", "location": "0.991KM FROM CHAK MUSLIM GUJRANWALA", "recDateTime": "2023-09-29T00:53:14", "vrn": "ADJ-21-019" }]
     const Item = ({ item }) => {
         return (

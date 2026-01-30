@@ -205,53 +205,78 @@ export const getDashboardAlertsData = () => async (dispatch) => {
 
 
 
-
-
 export const getFLeetOutOfZone = () => async (dispatch) => {
-    dispatch({ type: GET_OutOfZone.start });
-    try {
-        const token = await store.getState().auth.token
-       
+  dispatch({ type: GET_OutOfZone.start });
 
-        const res = await httpRequest.get(`mobile/FleetFenceOutList?regCode=${token}`)
-        if (res && res.data && res.data.error || res.data.Message) {
-            throw new Error(res.data.error || res.data.Message)
-        }
-        if (res && res.data && Array.isArray(res.data) && res.data[0] && res.data[0].Message) {
-            throw new Error(res.data[0].Message)
-        }
-        if (res && res.data) {
-            let data = res.data
-            dispatch({ type: GET_OutOfZone.success, OutOfZoneList: data });
-        }
-    } catch (error) {
-        dispatch(setToast("error", error.message))
-        dispatch({ type: GET_OutOfZone.failed });
+  try {
+    // get auth token
+    const token = store.getState().auth.token;
+
+    // make API call
+    const res = await httpRequest.get(`mobile/FleetFenceOutList2?regCode=${token}`);
+
+    // 🔹 log raw response for debugging
+    console.log("FULL API RESPONSE 👉", JSON.stringify(res.data, null, 2));
+
+    // check if API returned an error
+    if (res?.data?.error) {
+      throw new Error(res.data.error);
     }
+
+    // normalize data array for Redux
+    const responseData =
+      res?.data?.data?.data ||   // nested data
+      res?.data?.data ||         // normal data
+      res?.data ||               // direct array
+      [];
+
+    // ensure it's an array
+    const finalData = Array.isArray(responseData) ? responseData : [];
+
+    // dispatch success
+    dispatch({
+      type: GET_OutOfZone.success,
+      OutOfZoneList: finalData,
+    });
+
+  } catch (error) {
+    // show toast
+    dispatch(setToast("error", error.message || "Something went wrong"));
+
+    // dispatch failed
+    dispatch({ type: GET_OutOfZone.failed });
+  }
 };
 
 export const getTodayTrips = () => async (dispatch) => {
-    dispatch({ type: GET_Today_Trip.start });
-    try {
-        const token = await store.getState().auth.token
-        
+  dispatch({ type: GET_Today_Trip.start });
 
-        const res = await httpRequest.get(`mobile/FleetTrips2?regCode=${token}`)
-        if (res && res.data && res.data.error || res.data.Message) {
-            throw new Error(res.data.error || res.data.Message)
-        }
-        if (res && res.data && Array.isArray(res.data) && res.data[0] && res.data[0].Message) {
-            throw new Error(res.data[0].Message)
-        }
-        if (res && res.data) {
-            let data = res.data
-            dispatch({ type: GET_Today_Trip.success, TodayTrips: data });
-        }
-    } catch (error) {
-        dispatch(setToast("error", error.message))
-        dispatch({ type: GET_Today_Trip.failed });
+  try {
+    const token = store.getState().auth.token;
+
+    const res = await httpRequest.get(`mobile/FleetTrips2?regCode=${token}`);
+
+    console.log("Today Trips API Response:", res);
+
+    // Check for error returned by API
+    if (res?.data?.error) {
+      throw new Error(res.data.error);
     }
+
+    // Ensure data array exists
+    const trips = res?.data?.data;
+    if (!trips || !Array.isArray(trips)) {
+      throw new Error("No trips data available");
+    }
+
+    // Dispatch trips
+    dispatch({ type: GET_Today_Trip.success, TodayTrips: trips });
+  } catch (error) {
+    dispatch(setToast("error", error.message || "Failed to fetch trips"));
+    dispatch({ type: GET_Today_Trip.failed });
+  }
 };
+
 
 export const getOverDue = () => async (dispatch) => {
     dispatch({ type: GET_OverDue.start });
