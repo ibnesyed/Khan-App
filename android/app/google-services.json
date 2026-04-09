@@ -2,22 +2,17 @@
   "project_info": {
     "project_number": "290673108343",
     "project_id": "telematics-23",
-    "storage_bucket": "telematics-23.appspot.com"
+    "storage_bucket": "telematics-23.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:290673108343:android:e2b7015c74ab7cbaf66d72",
+        "mobilesdk_app_id": "1:290673108343:android:d1314eb9d3987a22f66d72",
         "android_client_info": {
-          "package_name": "com.tlteletix.pro"
+          "package_name": "com.asktech.pro"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "290673108343-631dpate73e3ocu320de5qfs8usr1cc9.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
+      "oauth_client": [],
       "api_key": [
         {
           "current_key": "AIzaSyBaydRScodLPSWZ6_QbMjlPVCQ7LU3MsDA"
@@ -25,12 +20,65 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "290673108343-631dpate73e3ocu320de5qfs8usr1cc9.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+  
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:290673108343:android:cb58f7b9ac865fbcf66d72",
+        "android_client_info": {
+          "package_name": "com.khantrack.v2"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBaydRScodLPSWZ6_QbMjlPVCQ7LU3MsDA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:290673108343:android:e3b8731da0c0e231f66d72",
+        "android_client_info": {
+          "package_name": "com.teletixlite"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBaydRScodLPSWZ6_QbMjlPVCQ7LU3MsDA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:290673108343:android:e2b7015c74ab7cbaf66d72",
+        "android_client_info": {
+          "package_name": "com.tlteletix.pro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBaydRScodLPSWZ6_QbMjlPVCQ7LU3MsDA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
         }
       }
     }

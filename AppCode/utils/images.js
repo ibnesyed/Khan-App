@@ -1,7 +1,7 @@
 const IMAGES = {
-    logo: require("../assets/images/logo.png"),
+    logo: require("../assets/images/icon_khantrack_logo.png"),
     halconLogo: require("../assets/images/halconLogo.png"),
-    logo_name: require("../assets/images/logo_name.png"),
+    logo_name: require("../assets/images/name_khan_logo.png"),
     circleChart: require("../assets/images/circleChart.png"),
     currentLocMarker: require("../assets/images/currentLocMarker.png"),
 };

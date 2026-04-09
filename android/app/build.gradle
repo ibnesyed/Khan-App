@@ -81,12 +81,12 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace "com.tlteletix.pro"
+    namespace "com.khantrack.v2"
     defaultConfig {
-        applicationId "com.tlteletix.pro"
+        applicationId "com.khantrack.v2"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 23
+        versionCode 29
         versionName "4.0"
     }
    signingConfigs {
@@ -107,6 +107,11 @@ android {
         shrinkResources false
     }
 }
+ packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
+    }
 }
 
 dependencies {

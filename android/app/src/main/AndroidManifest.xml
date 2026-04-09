@@ -39,7 +39,7 @@
         <!-- Google Maps API Key -->
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyAiRbJHSsHy9Y2tp4-yjOHXouUc98IjkOk"/>
+            android:value="AIzaSyDZ1nlJn8L_ZTDQ8HYlLmqPVvCKS_YI2Og"/>
 
     </application>
 

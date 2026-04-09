@@ -1,4 +1,4 @@
-package com.tlteletix.pro
+package com.khantrack.v2
 
 import android.app.Application
 import com.facebook.react.PackageList

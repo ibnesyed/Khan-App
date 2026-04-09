@@ -1,4 +1,4 @@
-package com.tlteletix.pro
+package com.khantrack.v2
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate

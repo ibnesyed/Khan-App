@@ -17,14 +17,14 @@ const CompleteLogo = () => {
             height: responsiveSizes(height, width, scale, fontScale,50),
         },
         logo_name: {
-            width: responsiveSizes(height, width, scale, fontScale,230),
-            height: responsiveSizes(height, width, scale, fontScale,40),
+            width: responsiveSizes(height, width, scale, fontScale,300),
+            height: responsiveSizes(height, width, scale, fontScale,100),
             marginTop:10,
         }
     });
     return (
         <View style={styles.logo_container}>
-            <Image resizeMode="contain" source={IMAGES.logo} style={styles.logo} />
+      {/*   <Image resizeMode="contain" source={IMAGES.logo} style={styles.logo} />*/} 
             <Image resizeMode="contain" source={IMAGES.logo_name} style={styles.logo_name} />
         </View>
     );
