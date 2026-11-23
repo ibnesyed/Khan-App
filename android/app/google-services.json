@@ -1,0 +1,143 @@
+{
+  "project_info": {
+    "project_number": "290673108343",
+    "project_id": "telematics-23",
+    "storage_bucket": "telematics-23.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:290673108343:android:d1314eb9d3987a22f66d72",
+        "android_client_info": {
+          "package_name": "com.asktech.pro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBaydRScodLPSWZ6_QbMjlPVCQ7LU3MsDA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:290673108343:android:cd0cc61c0e0c855ff66d72",
+        "android_client_info": {
+          "package_name": "com.fleetsync.pro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBaydRScodLPSWZ6_QbMjlPVCQ7LU3MsDA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:290673108343:android:3dc880e98f201874f66d72",
+        "android_client_info": {
+          "package_name": "com.khantrack.pro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBaydRScodLPSWZ6_QbMjlPVCQ7LU3MsDA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:290673108343:android:cb58f7b9ac865fbcf66d72",
+        "android_client_info": {
+          "package_name": "com.khantrack.v2"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBaydRScodLPSWZ6_QbMjlPVCQ7LU3MsDA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:290673108343:android:432e1c94f27f335ef66d72",
+        "android_client_info": {
+          "package_name": "com.khantrack.v3"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBaydRScodLPSWZ6_QbMjlPVCQ7LU3MsDA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:290673108343:android:e3b8731da0c0e231f66d72",
+        "android_client_info": {
+          "package_name": "com.teletixlite"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBaydRScodLPSWZ6_QbMjlPVCQ7LU3MsDA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:290673108343:android:e2b7015c74ab7cbaf66d72",
+        "android_client_info": {
+          "package_name": "com.tlteletix.pro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBaydRScodLPSWZ6_QbMjlPVCQ7LU3MsDA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
